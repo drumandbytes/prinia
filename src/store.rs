@@ -183,8 +183,9 @@ impl Store {
     pub fn open_at(path: &Path, keychain: bool) -> Result<Self> {
         let conn =
             Connection::open(path).with_context(|| format!("cannot open {}", path.display()))?;
-        // parallel prinia processes (`--each`, shell prompts) share this file
-        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        // parallel prinia processes (`--each`, shell prompts) share this file; 5s was too short
+        // for 16 writers on a slow Windows runner ("database is locked")
+        conn.busy_timeout(std::time::Duration::from_secs(30))?;
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version > SCHEMA_VERSION {
             bail!("the history was written by a newer version of prinia (schema {version})");
